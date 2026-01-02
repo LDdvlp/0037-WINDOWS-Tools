@@ -1,0 +1,6 @@
+Windows Registry Editor Version 5.00
+
+; ==========================================
+; Suppression Open CMD Here
+; ==========================================
+[-HKEY_CURRENT_USER\Software\Classes\Directory\Background\shell\OpenCmdHere]

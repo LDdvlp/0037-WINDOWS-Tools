@@ -1,0 +1,11 @@
+Windows Registry Editor Version 5.00
+
+; ==========================================
+; Fond de dossier -> Open CMD Here
+; ==========================================
+[HKEY_CURRENT_USER\Software\Classes\Directory\Background\shell\OpenCmdHere]
+@="Open CMD Here"
+"Icon"="cmd.exe"
+
+[HKEY_CURRENT_USER\Software\Classes\Directory\Background\shell\OpenCmdHere\command]
+@="cmd.exe /K cd /d \"%V\""

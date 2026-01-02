@@ -1,0 +1,15 @@
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Logs
+*.log
+
+# Temp
+*.tmp
+
+# PowerShell
+*.ps1.user
+
+# Editor
+.vscode/

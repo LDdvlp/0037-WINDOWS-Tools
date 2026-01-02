@@ -1,0 +1,8 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\Software\Classes\Directory\Background\shell\TouchHere]
+@="Nouveau fichier (touch)"
+"Icon"="shell32.dll,70"
+
+[HKEY_CURRENT_USER\Software\Classes\Directory\Background\shell\TouchHere\command]
+@="cmd.exe /c \"\"D:\\General\\04-DocumentRoot\\0-document_root\\0037-WINDOWS-Tools\\Touch_Here\\touch-here.cmd\" \"%V\"\""
