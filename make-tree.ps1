@@ -1,111 +1,131 @@
 param(
-    [Parameter(Mandatory = $true, Position = 0)]
+    [Parameter(Mandatory = $true)]
     [string]$TreeFile
 )
 
-Set-StrictMode -Version Latest
-$ErrorActionPreference = "Stop"
+# --------------------------------------------------
+# Vérification fichier
+# --------------------------------------------------
 
-# --------------------------------------------------
-# Resolve path of the tree file
-# --------------------------------------------------
-if (-not (Test-Path -LiteralPath $TreeFile)) {
-    Write-Error "Tree file not found: $TreeFile"
+if (-not (Test-Path $TreeFile)) {
+    Write-Host "Fichier introuvable : $TreeFile"
     exit 1
 }
 
-$TreeFile = (Resolve-Path -LiteralPath $TreeFile).Path
+# --------------------------------------------------
+# Lecture lignes
+# --------------------------------------------------
 
-# --------------------------------------------------
-# Helpers
-# --------------------------------------------------
-function Is-DirectoryNode {
-    param([string]$Name)
-
-    if ($Name.EndsWith('\') -or $Name.EndsWith('/')) { return $true }
-    if ($Name -notmatch '\.[A-Za-z0-9]{1,6}$') { return $true }
-    return $false
-}
-
-# --------------------------------------------------
-# Read tree file
-# --------------------------------------------------
-$lines = Get-Content -LiteralPath $TreeFile |
-Where-Object { $_.Trim() -ne '' }
+$lines = Get-Content $TreeFile
 
 if ($lines.Count -lt 2) {
-    Write-Error "Invalid tree file: must contain a base path and at least one node."
-    exit 2
+    Write-Host "tree.txt invalide"
+    exit 1
 }
 
 # --------------------------------------------------
-# Base directory (first line)
+# Base path automatique
 # --------------------------------------------------
-$basePath = $lines[0].Trim()
-if ($basePath.EndsWith('\')) {
-    $basePath = $basePath.Substring(0, $basePath.Length - 1)
-}
+
+$basePath = Split-Path $TreeFile
+
+Write-Host "BASE : $basePath"
+Write-Host ""
 
 New-Item -ItemType Directory -Force -Path $basePath | Out-Null
-Write-Host "BASE : $basePath"
 
 # --------------------------------------------------
-# Runtime-safe box drawing characters
+# Stack dossiers
 # --------------------------------------------------
-$PIPE = [char]0x2502  # │
-$TEE = [char]0x251C  # ├
-$ELBOW = [char]0x2514  # └
-$DASH = [char]0x2500  # ─
 
-# Accept Unicode tree OR ASCII fallback (+--, |--)
-$regex = [regex]::new(
-    "^(?<indent>[ \t$PIPE\|]*)(?<branch>(?:[$TEE$ELBOW]$DASH$DASH|\+--|\|--|--))\s+(?<name>.+)$"
-)
+$stack = @()
+$stack += $basePath
 
 # --------------------------------------------------
-# Stack of directories
+# Parse
 # --------------------------------------------------
-$stack = New-Object System.Collections.Generic.List[string]
-$stack.Add($basePath)
 
-# --------------------------------------------------
-# Parse tree lines
-# --------------------------------------------------
-for ($i = 1; $i -lt $lines.Count; $i++) {
+for ($i = 0; $i -lt $lines.Count; $i++) {
 
     $line = $lines[$i]
-    $match = $regex.Match($line)
-    if (-not $match.Success) { continue }
 
-    $indent = $match.Groups['indent'].Value
-    $name = $match.Groups['name'].Value.Trim()
-
-    # Compute depth (4 spaces = 1 level)
-    $indentClean = $indent.Replace($PIPE, ' ').Replace('|', ' ')
-    $level = [math]::Floor($indentClean.Length / 4) + 1
-
-    while ($stack.Count -gt ($level + 1)) {
-        $stack.RemoveAt($stack.Count - 1)
+    if ([string]::IsNullOrWhiteSpace($line)) {
+        continue
     }
 
-    $parent = $stack[$stack.Count - 1]
-    $fullPath = Join-Path $parent $name
+    # Ignore lignes décoratives
+    if ($line.Trim() -eq "|") {
+        continue
+    }
 
-    if (Is-DirectoryNode $name) {
-        $dirPath = $fullPath.TrimEnd('\', '/')
-        New-Item -ItemType Directory -Force -Path $dirPath | Out-Null
-        $stack.Add($dirPath)
-        Write-Host "DIR  : $dirPath"
+    # ------------------------------------------
+    # Calcul niveau
+    # ------------------------------------------
+
+    $level = 0
+    while (
+        $line.StartsWith("|   ") -or
+        $line.StartsWith("    ")
+    ) {
+    
+        $level++
+        $line = $line.Substring(4)
+    }
+
+    # ------------------------------------------
+    # Détection du noeud
+    # ------------------------------------------
+
+    if ($line.StartsWith("+-- ")) {
+
+        $name = $line.Substring(4).Trim()
     }
     else {
-        New-Item -ItemType Directory -Force -Path $parent | Out-Null
-        if (-not (Test-Path -LiteralPath $fullPath)) {
-            New-Item -ItemType File -Force -Path $fullPath | Out-Null
-            Write-Host "FILE : $fullPath"
-        }
-        else {
-            Write-Host "FILE : $fullPath (exists)"
-        }
+
+        continue
+    }
+
+    # ------------------------------------------
+    # Nom réel
+    # ------------------------------------------
+
+    $name = $line.Substring(4).Trim()
+
+    Write-Host "LEVEL=$level NAME=$name"
+
+    # ------------------------------------------
+    # Ajuste stack
+    # ------------------------------------------
+
+    while ($stack.Count -gt ($level + 1)) {
+        $stack = $stack[0..($stack.Count - 2)]
+    }
+
+    $parent = $stack[-1]
+
+    # ------------------------------------------
+    # Dossier ?
+    # ------------------------------------------
+
+    if ($name.EndsWith("/")) {
+
+        $dirName = $name.TrimEnd("/")
+
+        $fullPath = Join-Path $parent $dirName
+
+        New-Item -ItemType Directory -Force -Path $fullPath | Out-Null
+
+        $stack += $fullPath
+
+        Write-Host "DIR  : $fullPath"
+    }
+    else {
+
+        $fullPath = Join-Path $parent $name
+
+        New-Item -ItemType File -Force -Path $fullPath | Out-Null
+
+        Write-Host "FILE : $fullPath"
     }
 }
 
